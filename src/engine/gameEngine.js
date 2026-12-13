@@ -1,5 +1,12 @@
 import { GAME_MODES } from "./schema.js";
 
+export const QUESTION_OUTCOMES = {
+  CORRECT: "correct",
+  INCORRECT: "incorrect",
+  TIMED_OUT: "timed_out",
+  SKIPPED: "skipped"
+};
+
 /**
  * Fisher-Yates shuffle (non-mutating)
  */
@@ -76,15 +83,26 @@ export function calculatePoints(isCorrect, timeLeftSeconds, currentStreak) {
 }
 
 /**
- * 3. Submit an answer for the current question and return updated state + feedback
+ * 3. Submit an answer (or record timeout/skip) for the current question
  */
-export function submitAnswer(session, userAnswer, timeLeftSeconds = 0) {
+export function submitAnswer(session, userAnswer, timeLeftSeconds = 0, options = {}) {
   if (session.isComplete) return { nextSession: session, feedback: null };
 
   const currentQ = session.questions[session.currentIndex];
-  let isCorrect = false;
+  const requestedOutcome = options?.outcome;
 
-  if (userAnswer !== null && userAnswer !== undefined) {
+  let isCorrect = false;
+  let outcome;
+
+  if (requestedOutcome === QUESTION_OUTCOMES.SKIPPED) {
+    outcome = QUESTION_OUTCOMES.SKIPPED;
+  } else if (
+    requestedOutcome === QUESTION_OUTCOMES.TIMED_OUT ||
+    userAnswer === null ||
+    userAnswer === undefined
+  ) {
+    outcome = QUESTION_OUTCOMES.TIMED_OUT;
+  } else {
     if (currentQ.mode === GAME_MODES.SEQUENCE) {
       isCorrect =
         Array.isArray(userAnswer) &&
@@ -93,6 +111,7 @@ export function submitAnswer(session, userAnswer, timeLeftSeconds = 0) {
     } else {
       isCorrect = userAnswer === currentQ.correctAnswer;
     }
+    outcome = isCorrect ? QUESTION_OUTCOMES.CORRECT : QUESTION_OUTCOMES.INCORRECT;
   }
 
   const { pointsEarned, newStreak, multiplier } = calculatePoints(
@@ -106,6 +125,9 @@ export function submitAnswer(session, userAnswer, timeLeftSeconds = 0) {
     topic: currentQ.topic,
     subtopic: currentQ.subtopic,
     mode: currentQ.mode,
+    outcome,
+    submitted:
+      outcome === QUESTION_OUTCOMES.CORRECT || outcome === QUESTION_OUTCOMES.INCORRECT,
     isCorrect,
     pointsEarned,
     timeLeftSeconds
@@ -126,6 +148,7 @@ export function submitAnswer(session, userAnswer, timeLeftSeconds = 0) {
 
   const feedback = {
     isCorrect,
+    outcome,
     pointsEarned,
     multiplier,
     streak: newStreak,
@@ -136,16 +159,38 @@ export function submitAnswer(session, userAnswer, timeLeftSeconds = 0) {
   return { nextSession, feedback };
 }
 
+function resolveItemOutcome(item) {
+  if (
+    item.outcome === QUESTION_OUTCOMES.CORRECT ||
+    item.outcome === QUESTION_OUTCOMES.INCORRECT ||
+    item.outcome === QUESTION_OUTCOMES.TIMED_OUT ||
+    item.outcome === QUESTION_OUTCOMES.SKIPPED
+  ) {
+    return item.outcome;
+  }
+  return item.isCorrect ? QUESTION_OUTCOMES.CORRECT : QUESTION_OUTCOMES.INCORRECT;
+}
+
 /**
  * 4. Generate end-of-game Mastery Summary, Badges & Weakest Subtopic
  */
 export function generateMasteryReport(session) {
-  const total = session.history.length;
-  if (total === 0) {
+  const presentedCount =
+    Array.isArray(session.questions) && session.questions.length > 0
+      ? session.questions.length
+      : session.history.length;
+
+  if (presentedCount === 0 && session.history.length === 0) {
     return {
       totalXP: 0,
-      accuracy: 0,
+      accuracy: null,
       correctCount: 0,
+      incorrectCount: 0,
+      attemptedCount: 0,
+      timedOutCount: 0,
+      skippedCount: 0,
+      unansweredCount: 0,
+      presentedCount: 0,
       totalQuestions: 0,
       maxStreak: 0,
       subtopicBreakdown: [],
@@ -154,31 +199,68 @@ export function generateMasteryReport(session) {
     };
   }
 
-  const correctCount = session.history.filter((h) => h.isCorrect).length;
-  const accuracy = Math.round((correctCount / total) * 100);
+  let correctCount = 0;
+  let incorrectCount = 0;
+  let timedOutCount = 0;
+  let skippedCount = 0;
 
   const subtopicMap = {};
+
   for (const item of session.history) {
+    const outcome = resolveItemOutcome(item);
+    if (outcome === QUESTION_OUTCOMES.CORRECT) correctCount += 1;
+    else if (outcome === QUESTION_OUTCOMES.INCORRECT) incorrectCount += 1;
+    else if (outcome === QUESTION_OUTCOMES.TIMED_OUT) timedOutCount += 1;
+    else if (outcome === QUESTION_OUTCOMES.SKIPPED) skippedCount += 1;
+
     if (!subtopicMap[item.subtopic]) {
-      subtopicMap[item.subtopic] = { subtopic: item.subtopic, correct: 0, total: 0 };
+      subtopicMap[item.subtopic] = {
+        subtopic: item.subtopic,
+        correct: 0,
+        attempted: 0,
+        total: 0
+      };
     }
     subtopicMap[item.subtopic].total += 1;
-    if (item.isCorrect) subtopicMap[item.subtopic].correct += 1;
+    if (outcome === QUESTION_OUTCOMES.CORRECT || outcome === QUESTION_OUTCOMES.INCORRECT) {
+      subtopicMap[item.subtopic].attempted += 1;
+    }
+    if (outcome === QUESTION_OUTCOMES.CORRECT) {
+      subtopicMap[item.subtopic].correct += 1;
+    }
   }
+
+  const attemptedCount = correctCount + incorrectCount;
+  const unansweredCount = Math.max(
+    0,
+    presentedCount - (attemptedCount + timedOutCount + skippedCount)
+  );
+  const accuracy =
+    attemptedCount > 0 ? Math.round((correctCount / attemptedCount) * 100) : null;
 
   const subtopicBreakdown = Object.values(subtopicMap).map((entry) => ({
     ...entry,
-    accuracy: Math.round((entry.correct / entry.total) * 100)
+    accuracy:
+      entry.attempted > 0 ? Math.round((entry.correct / entry.attempted) * 100) : null
   }));
 
-  const sortedByAccuracy = [...subtopicBreakdown].sort((a, b) => a.accuracy - b.accuracy);
+  const attemptedSubtopics = subtopicBreakdown.filter((entry) => entry.accuracy !== null);
+  const sortedByAccuracy = [...attemptedSubtopics].sort((a, b) => a.accuracy - b.accuracy);
   const weakestSubtopic =
     sortedByAccuracy.length > 0 && sortedByAccuracy[0].accuracy < 80
       ? sortedByAccuracy[0]
       : null;
 
   const badges = [];
-  if (accuracy === 100) badges.push({ id: "flawless", label: "Flawless Run (100%)" });
+  if (
+    presentedCount > 0 &&
+    correctCount === presentedCount &&
+    timedOutCount === 0 &&
+    skippedCount === 0 &&
+    unansweredCount === 0
+  ) {
+    badges.push({ id: "flawless", label: "Flawless Run (100%)" });
+  }
   if (session.maxStreak >= 5) badges.push({ id: "unstoppable", label: "5x Unstoppable Streak" });
   else if (session.maxStreak >= 3) badges.push({ id: "hot_streak", label: "3x Hot Streak" });
 
@@ -193,7 +275,13 @@ export function generateMasteryReport(session) {
     totalXP: session.score,
     accuracy,
     correctCount,
-    totalQuestions: total,
+    incorrectCount,
+    attemptedCount,
+    timedOutCount,
+    skippedCount,
+    unansweredCount,
+    presentedCount,
+    totalQuestions: presentedCount,
     maxStreak: session.maxStreak,
     subtopicBreakdown,
     weakestSubtopic,

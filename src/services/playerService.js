@@ -1,5 +1,8 @@
 
-import { supabase } from '../lib/supabase'
+import {
+  supabase,
+  supabaseConfigError
+} from '../lib/supabase'
 
 const PLAYER_STORAGE_KEY = 'skillsprint_player_id'
 const PLAYER_DATA_KEY = 'skillsprint_player'
@@ -10,20 +13,43 @@ function savePlayerLocally(player) {
   localStorage.setItem(PLAYER_DATA_KEY, JSON.stringify(player))
 }
 
+function getLocalPlayer(savedId) {
+  const cachedPlayer = localStorage.getItem(PLAYER_DATA_KEY)
+
+  if (!cachedPlayer) {
+    return null
+  }
+
+  try {
+    const player = JSON.parse(cachedPlayer)
+
+    if (!player || typeof player !== 'object' || player.id !== savedId) {
+      localStorage.removeItem(PLAYER_DATA_KEY)
+      return null
+    }
+
+    return player
+  } catch {
+    localStorage.removeItem(PLAYER_DATA_KEY)
+    return null
+  }
+}
+
 // Retrieve saved player
 export async function getSavedPlayer() {
   const savedId = localStorage.getItem(PLAYER_STORAGE_KEY)
-  const cachedPlayer = localStorage.getItem(PLAYER_DATA_KEY)
 
   if (!savedId) {
     return { success: true, player: null }
   }
 
-  const localPlayer = cachedPlayer
-    ? JSON.parse(cachedPlayer)
-    : null
+  const localPlayer = getLocalPlayer(savedId)
 
   try {
+    if (!supabase) {
+      throw new Error(supabaseConfigError)
+    }
+
     const { data, error } = await supabase
       .from('players')
       .select('*')
@@ -97,6 +123,17 @@ export async function createPlayer(displayName) {
       id: crypto.randomUUID(),
       display_name: name,
       created_at: new Date().toISOString()
+    }
+
+    if (!supabase) {
+      savePlayerLocally(newPlayer)
+
+      return {
+        success: true,
+        player: newPlayer,
+        isExisting: false,
+        offline: true
+      }
     }
 
     try {

@@ -1,168 +1,261 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPlayer, getSavedPlayer } from './services/playerService'
-
 import {
-  saveGameSession,
   getPlayerSessions,
+  saveGameSession,
   syncPendingSessions
 } from './services/sessionService'
-
-import { getLeaderboard } from './services/leaderboardService'
+import {
+  getPlayerEarnedBadges,
+  getPlayerSessionOutcomes,
+  recordPlayerBadges,
+  recordPlayerSessionOutcome
+} from './utils/masteryMetrics'
+import HomeView from './components/dashboard/HomeView'
+import GameArena from './components/game/GameArena'
+import MasteryView from './components/mastery/MasteryView'
 
 function App() {
   const [player, setPlayer] = useState(null)
-  const [message, setMessage] = useState('Checking player...')
+  const [playerLoading, setPlayerLoading] = useState(true)
+  const [playerError, setPlayerError] = useState('')
+  const [history, setHistory] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [earnedBadgeIds, setEarnedBadgeIds] = useState([])
+  const [sessionOutcomes, setSessionOutcomes] = useState({})
+  const [statusMessage, setStatusMessage] = useState('')
+  const [activeView, setActiveView] = useState('home')
+  const [activeGame, setActiveGame] = useState(null)
+
+  const refreshHistory = useCallback(async playerId => {
+    if (!playerId) return
+
+    setHistoryLoading(true)
+    setHistoryError('')
+
+    const result = await getPlayerSessions(playerId)
+
+    if (result.success) {
+      setHistory(result.sessions)
+    } else {
+      setHistoryError(result.error)
+    }
+
+    setHistoryLoading(false)
+  }, [])
 
   useEffect(() => {
+    let cancelled = false
+
     async function loadPlayer() {
       const result = await getSavedPlayer()
 
+      if (cancelled) return
+
       if (result.success && result.player) {
         setPlayer(result.player)
-        setMessage(`Welcome back, ${result.player.display_name}!`)
+        setEarnedBadgeIds(getPlayerEarnedBadges(result.player.id))
+        setSessionOutcomes(getPlayerSessionOutcomes(result.player.id))
       } else if (result.success) {
-        setMessage('No saved player found. Create one first.')
+        setPlayer(null)
+        setEarnedBadgeIds([])
+        setSessionOutcomes({})
       } else {
-        setMessage(`Error: ${result.error}`)
+        setPlayerError(result.error)
       }
+
+      setPlayerLoading(false)
     }
 
     loadPlayer()
-  }, [])
-  useEffect(() => {
-  async function handleOnline() {
-    console.log('Internet connection restored!')
 
-    const result = await syncPendingSessions()
-
-    if (result.success) {
-      console.log(`${result.synced} sessions synchronized!`)
-    } else {
-      console.error('Sync failed:', result.error)
+    return () => {
+      cancelled = true
     }
-  }
+  }, [])
 
-  // Try syncing when the application starts
-  if (navigator.onLine) {
-    handleOnline()
-  }
+  useEffect(() => {
+    let cancelled = false
 
-  // Automatically sync when internet returns
-  window.addEventListener('online', handleOnline)
+    if (!player) return () => {}
 
-  return () => {
-    window.removeEventListener('online', handleOnline)
-  }
-}, [])
+    async function loadHistory() {
+      setHistoryLoading(true)
+      setHistoryError('')
 
-  async function handleCreatePlayer() { 
-    const name = prompt('Enter your player name')
+      const result = await getPlayerSessions(player.id)
 
-    if (!name) return
+      if (cancelled) return
 
-    const result = await createPlayer(name)
+      if (result.success) {
+        setHistory(result.sessions)
+      } else {
+        setHistoryError(result.error)
+      }
+
+      setHistoryLoading(false)
+    }
+
+    loadHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [player])
+
+  useEffect(() => {
+    async function syncSessions() {
+      const result = await syncPendingSessions()
+      if (result?.success && result.synced > 0 && player?.id) {
+        await refreshHistory(player.id)
+      }
+    }
+
+    if (navigator.onLine) {
+      syncSessions()
+    }
+
+    window.addEventListener('online', syncSessions)
+
+    return () => {
+      window.removeEventListener('online', syncSessions)
+    }
+  }, [player, refreshHistory])
+
+  async function handleCreatePlayer(nickname) {
+    const result = await createPlayer(nickname)
 
     if (result.success) {
       setPlayer(result.player)
-      setMessage(`Welcome, ${result.player.display_name}!`)
-    } else {
-      setMessage(`Error: ${result.error}`)
+      setEarnedBadgeIds(getPlayerEarnedBadges(result.player?.id))
+      setSessionOutcomes(getPlayerSessionOutcomes(result.player?.id))
+      setPlayerError('')
     }
+
+    return result
   }
 
-  async function handleSaveSession() {
-    if (!player) {
-      setMessage('Please create a player first!')
+  function handleStartGame(selection) {
+    setStatusMessage('')
+    setActiveGame({
+      subject: selection.subject,
+      mode: selection.mode,
+      sessionKey: Date.now()
+    })
+  }
+
+  async function handleSessionComplete(sessionPayload, report) {
+    if (sessionPayload.player_id && report?.badges?.length) {
+      const updatedBadges = recordPlayerBadges(
+        sessionPayload.player_id,
+        report.badges
+      )
+      setEarnedBadgeIds(updatedBadges)
+    }
+
+    const result = await saveGameSession(sessionPayload)
+
+    if (result.success && sessionPayload.player_id) {
+      if (result.session?.id && report) {
+        const updatedOutcomes = recordPlayerSessionOutcome(
+          sessionPayload.player_id,
+          result.session.id,
+          report
+        )
+        setSessionOutcomes(updatedOutcomes)
+      }
+      await refreshHistory(sessionPayload.player_id)
+    }
+
+    return result
+  }
+
+  function handleRetryGame() {
+    setActiveGame(prev =>
+      prev
+        ? {
+            ...prev,
+            sessionKey: Date.now()
+          }
+        : null
+    )
+  }
+
+  function handleExitGame() {
+    setActiveGame(null)
+  }
+
+  function handleNavigate(destination) {
+    if (destination === 'home') {
+      setActiveGame(null)
+      setActiveView('home')
+      setStatusMessage('')
       return
     }
 
-    const result = await saveGameSession({
-      player_id: player.id,
-      subject: 'JavaScript',
-      game_mode: 'MCQ',
-      total_questions: 10,
-      correct_answers: 8,
-      xp_earned: 80,
-      duration_seconds: 120
-    })
-
-    if (result.success) {
-      setMessage('Game session saved successfully!')
-      console.log('Saved session:', result.session)
-console.log('Was saved offline?', result.offline)
-console.log(
-  'Pending sessions:',
-  JSON.parse(localStorage.getItem('skillsprint_pending_sessions') || '[]')
-)
-    } else {
-      setMessage(`Session error: ${result.error}`)
+    if (destination === 'mastery') {
+      setActiveGame(null)
+      setActiveView('mastery')
+      setStatusMessage('')
+      return
     }
-  }
-  async function handleGetSessions() {
-  if (!player) {
-    setMessage('Please create a player first!')
-    return
+
+    const labels = {
+      arena: 'Game Arena',
+      leaderboard: 'Leaderboard'
+    }
+
+    setStatusMessage(
+      `${labels[destination] || 'This view'} is available in a later phase.`
+    )
   }
 
-  const result = await getPlayerSessions(player.id)
-
-  if (result.success) {
-    console.log('Player Game History:', result.sessions)
-    setMessage(`Found ${result.sessions.length} game sessions!`)
-  } else {
-    setMessage(`History error: ${result.error}`)
+  if (activeGame) {
+    return (
+      <GameArena
+        key={`${activeGame.subject}-${activeGame.mode}-${activeGame.sessionKey}`}
+        subject={activeGame.subject}
+        mode={activeGame.mode}
+        player={player}
+        onSessionComplete={handleSessionComplete}
+        onRetry={handleRetryGame}
+        onExit={handleExitGame}
+      />
+    )
   }
-}
-async function handleGetLeaderboard() {
-  const result = await getLeaderboard()
 
-  if (result.success) {
-    console.log('Leaderboard:', result.leaderboard)
-    setMessage(`Leaderboard loaded! ${result.leaderboard.length} players found.`)
-  } else {
-    setMessage(`Leaderboard error: ${result.error}`)
+  if (activeView === 'mastery') {
+    return (
+      <MasteryView
+        player={player}
+        playerLoading={playerLoading}
+        history={history}
+        historyLoading={historyLoading}
+        historyError={historyError}
+        earnedBadgeIds={earnedBadgeIds}
+        sessionOutcomes={sessionOutcomes}
+        onNavigate={handleNavigate}
+        onStartGame={handleStartGame}
+        statusMessage={statusMessage}
+      />
+    )
   }
-}
 
   return (
-    <div style={{ padding: '30px' }}>
-      <h1>SkillSprint - Backend Testing</h1>
-
-      <p>{message}</p>
-
-      {player ? (
-        <>
-          <h3>Player: {player.display_name}</h3>
-          <p>Player ID: {player.id}</p>
-
-          <button onClick={handleSaveSession}>
-            Save Test Game Session
-          </button>
-          <button onClick={handleGetSessions}>
-  Get My Game History
-</button>
-<button onClick={handleGetLeaderboard}>
-  Get Leaderboard
-</button>
-<button
-  onClick={async () => {
-    const result = await syncPendingSessions()
-    console.log('Manual sync result:', result)
-    console.log(
-      'Remaining pending sessions:',
-      JSON.parse(localStorage.getItem('skillsprint_pending_sessions') || '[]')
-    )
-  }}
->
-  Test Session Sync
-</button>
-        </>
-      ) : (
-        <button onClick={handleCreatePlayer}>
-          Create Player
-        </button>
-      )}
-    </div>
+    <HomeView
+      player={player}
+      playerLoading={playerLoading}
+      playerError={playerError}
+      history={history}
+      historyLoading={historyLoading}
+      historyError={historyError}
+      sessionOutcomes={sessionOutcomes}
+      onCreatePlayer={handleCreatePlayer}
+      onStartGame={handleStartGame}
+      onNavigate={handleNavigate}
+      statusMessage={statusMessage}
+    />
   )
 }
 

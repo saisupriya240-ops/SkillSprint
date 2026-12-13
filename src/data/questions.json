@@ -128,6 +128,97 @@
     "explanation": "Create the venv, activate it, install dependencies into it, then run your code."
   },
   {
+    "id": "py_10",
+    "topic": "Python",
+    "subtopic": "Dictionaries",
+    "mode": "sprint",
+    "prompt": "What does {'a': 1}.get('b', 0) return?",
+    "codeSnippet": null,
+    "options": ["KeyError", "None", "0", "1"],
+    "correctAnswer": 2,
+    "explanation": "dict.get(key, default) returns the default value 0 when 'b' is missing instead of raising KeyError."
+  },
+  {
+    "id": "py_11",
+    "topic": "Python",
+    "subtopic": "Tuples",
+    "mode": "sprint",
+    "prompt": "What is the output of type((5,)) in Python?",
+    "codeSnippet": null,
+    "options": [
+      "<class 'int'>",
+      "<class 'tuple'>",
+      "<class 'list'>",
+      "SyntaxError"
+    ],
+    "correctAnswer": 1,
+    "explanation": "The trailing comma makes (5,) a single-element tuple rather than a parenthesized integer."
+  },
+  {
+    "id": "py_12",
+    "topic": "Python",
+    "subtopic": "String Immutability",
+    "mode": "bug",
+    "prompt": "This function should return an uppercase greeting, but returns 'hello'. Which line is the bug?",
+    "codeSnippet": "1: def shout(word):\n2:     word.upper()\n3:     return word",
+    "options": [
+      "Line 1: Missing return type annotation",
+      "Line 2: Strings are immutable; upper() returns a new string instead of modifying word",
+      "Line 3: Functions cannot return strings",
+      "No bug: word is changed in place"
+    ],
+    "correctAnswer": 1,
+    "explanation": "Because Python strings are immutable, word.upper() returns a new uppercase string that must be assigned or returned directly."
+  },
+  {
+    "id": "py_13",
+    "topic": "Python",
+    "subtopic": "Variable Scope",
+    "mode": "bug",
+    "prompt": "Calling increment() raises UnboundLocalError. Which line causes this?",
+    "codeSnippet": "1: count = 0\n2: def increment():\n3:     count += 1\n4:     return count",
+    "options": [
+      "Line 1: Global variables cannot be 0",
+      "Line 2: Function needs a parameter",
+      "Line 3: Assigning to count makes it local before it is read; declare global count",
+      "Line 4: Cannot return a global variable"
+    ],
+    "correctAnswer": 2,
+    "explanation": "In Python, += inside a function marks count as a local variable, so reading it before local assignment fails unless global count is declared."
+  },
+  {
+    "id": "py_14",
+    "topic": "Python",
+    "subtopic": "Generators",
+    "mode": "sequence",
+    "prompt": "Arrange the lifecycle steps of using a Python generator function:",
+    "codeSnippet": null,
+    "options": [
+      "Call next() to execute up to the next yield",
+      "Define a function containing yield",
+      "Call the function to create a generator object",
+      "Raise StopIteration when no values remain"
+    ],
+    "correctAnswer": [1, 2, 0, 3],
+    "explanation": "Defining a function with yield creates a generator factory; calling it returns a generator that next() advances until StopIteration."
+  },
+  {
+    "id": "py_15",
+    "topic": "Python",
+    "subtopic": "JSON Parsing",
+    "mode": "sequence",
+    "prompt": "Arrange the steps to parse and read a field from a JSON string in Python:",
+    "codeSnippet": null,
+    "options": [
+      "Access a field using data.get('name')",
+      "Import the built-in json module",
+      "Parse the raw text using json.loads(text)",
+      "Receive the raw JSON string"
+    ],
+    "correctAnswer": [1, 3, 2, 0],
+    "explanation": "Import json, obtain the raw JSON string, deserialize it into a dictionary with json.loads(), and safely read keys with .get()."
+  },
+  {
     "id": "ds_01",
     "topic": "Data Science",
     "subtopic": "ML Pipeline Order",
@@ -262,8 +353,99 @@
     "explanation": "The test set is held out first and touched only once at the end; all tuning happens on the training data."
   },
   {
+    "id": "ds_10",
+    "topic": "Data Science",
+    "subtopic": "Generalization",
+    "mode": "sprint",
+    "prompt": "A model achieves 99% accuracy on training data but 62% on unseen test data. What is this called?",
+    "codeSnippet": null,
+    "options": [
+      "Underfitting",
+      "Overfitting",
+      "Data normalization",
+      "Stratification"
+    ],
+    "correctAnswer": 1,
+    "explanation": "Overfitting happens when a model memorizes noise in the training data and fails to generalize to new examples."
+  },
+  {
+    "id": "ds_11",
+    "topic": "Data Science",
+    "subtopic": "Classification Metrics",
+    "mode": "sprint",
+    "prompt": "In fraud detection where missing an actual fraud case is very costly, which metric measures the share of real positives caught?",
+    "codeSnippet": null,
+    "options": ["Recall", "Specificity", "R-squared", "Silhouette score"],
+    "correctAnswer": 0,
+    "explanation": "Recall (TP / (TP + FN)) measures how many actual positive cases the model successfully identified."
+  },
+  {
+    "id": "ds_12",
+    "topic": "Data Science",
+    "subtopic": "Missing Values",
+    "mode": "bug",
+    "prompt": "This code tries to filter rows with missing scores, but always returns an empty DataFrame. Which line is the bug?",
+    "codeSnippet": "1: import numpy as np\n2: missing = df[df[\"score\"] == np.nan]",
+    "options": [
+      "Line 1: numpy cannot be aliased as np",
+      "Line 2: NaN == NaN is always False; use df[\"score\"].isna()",
+      "Line 2: DataFrames cannot filter on column names",
+      "No bug: == np.nan finds all missing values"
+    ],
+    "correctAnswer": 1,
+    "explanation": "In IEEE floating-point arithmetic, NaN is never equal to itself. Use .isna() or .isnull() to detect missing values."
+  },
+  {
+    "id": "ds_13",
+    "topic": "Data Science",
+    "subtopic": "Class Imbalance",
+    "mode": "bug",
+    "prompt": "A dataset has 98% class 0 and 2% class 1. Which line risks producing a test split with zero class 1 examples?",
+    "codeSnippet": "1: X_train, X_test, y_train, y_test = train_test_split(\n2:     X, y, test_size=0.2, random_state=42\n3: )",
+    "options": [
+      "Line 2: test_size=0.2 is invalid for classification",
+      "Line 2: Missing stratify=y can leave rare classes unrepresented in a split",
+      "Line 2: random_state=42 corrupts target labels",
+      "No bug: train_test_split stratifies automatically"
+    ],
+    "correctAnswer": 1,
+    "explanation": "Without stratify=y, random splitting on imbalanced targets can omit minority-class samples from the test set."
+  },
+  {
+    "id": "ds_14",
+    "topic": "Data Science",
+    "subtopic": "Cross-Validation",
+    "mode": "sequence",
+    "prompt": "Arrange the steps of K-fold cross-validation:",
+    "codeSnippet": null,
+    "options": [
+      "Average the K validation scores",
+      "Split the training data into K equal folds",
+      "Repeat for each of the K folds as the validation set",
+      "Train on K - 1 folds and score on the held-out fold"
+    ],
+    "correctAnswer": [1, 3, 2, 0],
+    "explanation": "Split into K folds, rotate through each fold as validation while training on the rest, then average the K scores."
+  },
+  {
+    "id": "ds_15",
+    "topic": "Data Science",
+    "subtopic": "Imputation",
+    "mode": "sequence",
+    "prompt": "Arrange the steps to impute missing numeric values without data leakage:",
+    "codeSnippet": null,
+    "options": [
+      "Fill missing values in both splits using that training median",
+      "Split the dataset into train and test sets",
+      "Verify zero missing values remain before model fitting",
+      "Compute the column median from the training split only"
+    ],
+    "correctAnswer": [1, 3, 0, 2],
+    "explanation": "Always split first, learn imputation statistics only from training data, transform both splits, then validate."
+  },
+  {
     "id": "web_01",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "HTML Basics",
     "mode": "sprint",
     "prompt": "Which HTML tag creates the largest heading?",
@@ -274,7 +456,7 @@
   },
   {
     "id": "web_02",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "CSS Basics",
     "mode": "sprint",
     "prompt": "Which CSS property changes the color of text?",
@@ -285,7 +467,7 @@
   },
   {
     "id": "web_03",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "JavaScript Quirks",
     "mode": "sprint",
     "prompt": "What does typeof null return in JavaScript?",
@@ -296,7 +478,7 @@
   },
   {
     "id": "web_04",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Event Handling",
     "mode": "bug",
     "prompt": "Clicking the button should call saveData, but it runs immediately on page load. Which line is the cause?",
@@ -312,7 +494,7 @@
   },
   {
     "id": "web_05",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Comparison Operators",
     "mode": "bug",
     "prompt": "Every user sees the admin panel. Which line is the bug?",
@@ -328,7 +510,7 @@
   },
   {
     "id": "web_06",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Array Sorting",
     "mode": "bug",
     "prompt": "The goal is ascending numeric order [1, 9, 10]. Which line causes the wrong result?",
@@ -344,7 +526,7 @@
   },
   {
     "id": "web_07",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Browser Rendering",
     "mode": "sequence",
     "prompt": "Arrange what the browser does when loading a web page:",
@@ -360,7 +542,7 @@
   },
   {
     "id": "web_08",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Fetch API",
     "mode": "sequence",
     "prompt": "Arrange the steps of a robust fetch call using async/await:",
@@ -376,7 +558,7 @@
   },
   {
     "id": "web_09",
-    "topic": "Web Dev",
+    "topic": "Web Development",
     "subtopic": "Git Workflow",
     "mode": "sequence",
     "prompt": "Arrange the git commands to share a change on a new feature branch:",
@@ -389,6 +571,91 @@
     ],
     "correctAnswer": [3, 1, 2, 0],
     "explanation": "Create the branch, stage the changes, commit them, then push the branch to the remote."
+  },
+  {
+    "id": "web_10",
+    "topic": "Web Development",
+    "subtopic": "HTTP Status Codes",
+    "mode": "sprint",
+    "prompt": "Which HTTP status code specifically indicates that a new resource was created?",
+    "codeSnippet": null,
+    "options": ["200", "201", "304", "404"],
+    "correctAnswer": 1,
+    "explanation": "201 Created means the request succeeded and resulted in a new resource being created."
+  },
+  {
+    "id": "web_11",
+    "topic": "Web Development",
+    "subtopic": "CSS Flexbox",
+    "mode": "sprint",
+    "prompt": "In a flex container with flex-direction: row, which property centers items horizontally along the main axis?",
+    "codeSnippet": null,
+    "options": ["align-items", "justify-content", "place-self", "flex-wrap"],
+    "correctAnswer": 1,
+    "explanation": "justify-content aligns items along the main axis (horizontal in row direction), while align-items aligns along the cross axis."
+  },
+  {
+    "id": "web_12",
+    "topic": "Web Development",
+    "subtopic": "React State",
+    "mode": "bug",
+    "prompt": "Adding a todo fails to re-render the list in React. Which line causes the bug?",
+    "codeSnippet": "1: function addTodo(item) {\n2:   todos.push(item);\n3:   setTodos(todos);\n4: }",
+    "options": [
+      "Line 1: Event handlers cannot accept arguments",
+      "Line 2-3: Mutating todos in place keeps the same array reference; pass [...todos, item]",
+      "Line 3: setTodos must be called inside useEffect",
+      "No bug: React detects array push mutations automatically"
+    ],
+    "correctAnswer": 1,
+    "explanation": "React compares state references with Object.is(). Mutating the existing array and passing the same reference skips re-rendering."
+  },
+  {
+    "id": "web_13",
+    "topic": "Web Development",
+    "subtopic": "Async JavaScript",
+    "mode": "bug",
+    "prompt": "The UI displays undefined instead of the user's name. Which line causes the bug?",
+    "codeSnippet": "1: async function loadUser() {\n2:   const res = await fetch('/api/user');\n3:   const data = res.json();\n4:   renderName(data.name);\n5: }",
+    "options": [
+      "Line 1: async functions cannot call fetch",
+      "Line 2: fetch does not return a Promise",
+      "Line 3: res.json() returns a Promise and needs await",
+      "Line 4: data.name must be converted with String()"
+    ],
+    "correctAnswer": 2,
+    "explanation": "res.json() parses the response body asynchronously and returns a Promise, so data is a Promise unless awaited."
+  },
+  {
+    "id": "web_14",
+    "topic": "Web Development",
+    "subtopic": "DOM Events",
+    "mode": "sequence",
+    "prompt": "Arrange the phases a DOM event travels through when a user clicks a button:",
+    "codeSnippet": null,
+    "options": [
+      "Bubbling phase back up to ancestors",
+      "Target phase on the clicked button",
+      "Capturing phase from window down toward the target"
+    ],
+    "correctAnswer": [2, 1, 0],
+    "explanation": "DOM events propagate in three phases: capturing down to the target, target execution, and bubbling back up."
+  },
+  {
+    "id": "web_15",
+    "topic": "Web Development",
+    "subtopic": "Form Handling",
+    "mode": "sequence",
+    "prompt": "Arrange the steps to handle a client-side form submission cleanly in JavaScript:",
+    "codeSnippet": null,
+    "options": [
+      "Send or process the validated payload",
+      "Call event.preventDefault() to stop a full-page reload",
+      "Listen for the form's submit event",
+      "Read and validate the input values"
+    ],
+    "correctAnswer": [2, 1, 3, 0],
+    "explanation": "Attach a submit listener, prevent the default browser reload, validate user input, and then submit the payload."
   },
   {
     "id": "sql_01",
@@ -518,5 +785,96 @@
     ],
     "correctAnswer": [2, 0, 1, 3],
     "explanation": "Pick the middle, compare, discard half, and repeat. This gives O(log n) time on a sorted list."
+  },
+  {
+    "id": "sql_10",
+    "topic": "SQL & Logic",
+    "subtopic": "Deduplication",
+    "mode": "sprint",
+    "prompt": "Which SQL keyword removes duplicate rows from a SELECT result set?",
+    "codeSnippet": null,
+    "options": ["UNIQUE", "DISTINCT", "FILTER", "SINGLE"],
+    "correctAnswer": 1,
+    "explanation": "SELECT DISTINCT returns only unique combinations of the selected columns."
+  },
+  {
+    "id": "sql_11",
+    "topic": "SQL & Logic",
+    "subtopic": "Complexity Analysis",
+    "mode": "sprint",
+    "prompt": "What is the average time complexity of a hash table key lookup compared to scanning an unsorted array of n items?",
+    "codeSnippet": null,
+    "options": [
+      "O(n) for hash lookup; O(1) for array scan",
+      "O(1) for hash lookup; O(n) for array scan",
+      "O(log n) for both",
+      "O(n^2) for both"
+    ],
+    "correctAnswer": 1,
+    "explanation": "Hash tables provide O(1) average lookup via hashing, while scanning an unsorted array requires O(n) linear search."
+  },
+  {
+    "id": "sql_12",
+    "topic": "SQL & Logic",
+    "subtopic": "Outer Joins",
+    "mode": "bug",
+    "prompt": "This query should include all customers, even those with no orders, but drops customers without orders. Which line causes this?",
+    "codeSnippet": "1: SELECT c.name, o.id\n2: FROM customers c\n3: LEFT JOIN orders o ON o.customer_id = c.id\n4: WHERE o.status = 'paid';",
+    "options": [
+      "Line 1: Cannot select columns from two tables",
+      "Line 3: LEFT JOIN requires GROUP BY",
+      "Line 4: Filtering o.status in WHERE discards NULL rows; move it into the ON clause",
+      "No bug: LEFT JOIN preserves unmatched rows regardless of WHERE"
+    ],
+    "correctAnswer": 2,
+    "explanation": "When o.status is NULL for unmatched customers, WHERE o.status = 'paid' evaluates to UNKNOWN and filters them out, turning the LEFT JOIN into an INNER JOIN."
+  },
+  {
+    "id": "sql_13",
+    "topic": "SQL & Logic",
+    "subtopic": "Data Modification",
+    "mode": "bug",
+    "prompt": "This query was meant to deactivate user 42 only, but deactivated every user. Which line is the problem?",
+    "codeSnippet": "1: UPDATE users\n2: SET active = 0;",
+    "options": [
+      "Line 1: UPDATE cannot modify integer columns",
+      "Line 2: Missing WHERE id = 42 clause updates every row in users",
+      "Line 2: SET requires parentheses",
+      "No bug: UPDATE only affects one row"
+    ],
+    "correctAnswer": 1,
+    "explanation": "An UPDATE without a WHERE clause applies the SET assignment to every row in the table."
+  },
+  {
+    "id": "sql_14",
+    "topic": "SQL & Logic",
+    "subtopic": "Transactions",
+    "mode": "sequence",
+    "prompt": "Arrange the steps of a safe bank-transfer SQL transaction:",
+    "codeSnippet": null,
+    "options": [
+      "COMMIT the transaction to make changes permanent",
+      "BEGIN TRANSACTION",
+      "UPDATE both accounts within the transaction",
+      "Verify the sender has sufficient balance"
+    ],
+    "correctAnswer": [1, 3, 2, 0],
+    "explanation": "Start the transaction, validate the precondition, apply both updates atomically, and commit."
+  },
+  {
+    "id": "sql_15",
+    "topic": "SQL & Logic",
+    "subtopic": "Query Pipeline",
+    "mode": "sequence",
+    "prompt": "Arrange the order a SQL engine logically evaluates these clauses:",
+    "codeSnippet": null,
+    "options": [
+      "ORDER BY sorts the final output",
+      "HAVING filters aggregated groups",
+      "FROM and WHERE read and filter base rows",
+      "GROUP BY forms groups"
+    ],
+    "correctAnswer": [2, 3, 1, 0],
+    "explanation": "SQL filters base rows (FROM/WHERE), groups them (GROUP BY), filters groups (HAVING), and sorts last (ORDER BY)."
   }
 ]

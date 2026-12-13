@@ -1,13 +1,32 @@
 
-import { supabase } from '../lib/supabase'
+import {
+  supabase,
+  supabaseConfigError
+} from '../lib/supabase'
 
 const SESSION_STORAGE_KEY = 'skillsprint_pending_sessions'
 
 // Get pending offline sessions
 function getPendingSessions() {
-  return JSON.parse(
-    localStorage.getItem(SESSION_STORAGE_KEY) || '[]'
-  )
+  const storedSessions = localStorage.getItem(SESSION_STORAGE_KEY)
+
+  if (!storedSessions) {
+    return []
+  }
+
+  try {
+    const sessions = JSON.parse(storedSessions)
+
+    if (!Array.isArray(sessions)) {
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      return []
+    }
+
+    return sessions
+  } catch {
+    localStorage.removeItem(SESSION_STORAGE_KEY)
+    return []
+  }
 }
 
 // Save pending sessions locally
@@ -103,7 +122,7 @@ export async function saveGameSession(session) {
   }
 
   // If already offline, save locally
-  if (!navigator.onLine) {
+  if (!supabase || !navigator.onLine) {
     try {
       return saveOfflineSession(newSession)
     } catch (error) {
@@ -154,11 +173,27 @@ export async function saveGameSession(session) {
 
 // Get a player's game history
 export async function getPlayerSessions(playerId) {
-  try {
-    if (!playerId) {
-      throw new Error('Player ID is required')
+  if (!playerId) {
+    return {
+      success: false,
+      error: 'Player ID is required'
     }
+  }
 
+  const pendingSessions = getPendingSessions()
+  const playerPendingSessions = pendingSessions.filter(
+    session => session.player_id === playerId
+  )
+
+  if (!supabase) {
+    return {
+      success: true,
+      sessions: playerPendingSessions,
+      offline: true
+    }
+  }
+
+  try {
     // Get sessions from Supabase
     const { data, error } = await supabase
       .from('game_sessions')
@@ -167,13 +202,6 @@ export async function getPlayerSessions(playerId) {
       .order('completed_at', { ascending: false })
 
     if (error) throw error
-
-    // Get pending offline sessions
-    const pendingSessions = getPendingSessions()
-
-    const playerPendingSessions = pendingSessions.filter(
-      session => session.player_id === playerId
-    )
 
     // Combine online and offline sessions
     const allSessions = [
@@ -192,22 +220,15 @@ export async function getPlayerSessions(playerId) {
       sessions: allSessions
     }
 
-  }catch (error) {
-  console.warn('Could not fetch online history:', error.message)
+  } catch (error) {
+    console.warn('Could not fetch online history:', error.message)
 
-  // Show locally saved sessions when offline
-  const pendingSessions = getPendingSessions()
-
-  const playerPendingSessions = pendingSessions.filter(
-    session => session.player_id === playerId
-  )
-
-  return {
-    success: true,
-    sessions: playerPendingSessions,
-    offline: true
+    return {
+      success: true,
+      sessions: playerPendingSessions,
+      offline: true
+    }
   }
-}
 }
 // Synchronize pending offline sessions
 export async function syncPendingSessions() {
@@ -218,6 +239,13 @@ export async function syncPendingSessions() {
       return {
         success: true,
         synced: 0
+      }
+    }
+
+    if (!supabase) {
+      return {
+        success: false,
+        error: supabaseConfigError
       }
     }
 
